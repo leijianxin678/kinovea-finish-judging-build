@@ -76,12 +76,39 @@ jobs:
           name: Kinovea-Portable-${{env.VERSION}}
           path: Kinovea-Portable-${{env.VERSION}}.zip
 
-      - name: Publish portable release
+      - name: Remove portable marker for installer
+        shell: pwsh
+        run: Remove-Item -Recurse -Force "src/Kinovea/bin/x64/Release/AppData"
+
+      - name: Install NSIS
+        uses: repolevedavaj/install-nsis@v1.2.0
+        with:
+          nsis-version: '3.11'
+
+      - name: Make Installer
+        shell: cmd
+        working-directory: src
+        run: makensis Installer\Kinovea.nsi
+
+      - name: Rename Installer
+        shell: pwsh
+        run: |
+          Copy-Item "src/Installer/Kinovea-2026.1.0.exe" "Kinovea-2026.1.0-finish-judging-setup.exe" -Force
+
+      - name: Upload installer artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Kinovea-Installer-${{env.VERSION}}
+          path: Kinovea-2026.1.0-finish-judging-setup.exe
+
+      - name: Publish portable and installer release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: finish-judging-${{ github.run_number }}
           name: Kinovea finish judging ${{ github.run_number }}
-          files: Kinovea-Portable-${{env.VERSION}}.zip
+          files: |
+            Kinovea-Portable-${{env.VERSION}}.zip
+            Kinovea-2026.1.0-finish-judging-setup.exe
 
       - name: Publish failure log
         if: failure()
