@@ -8,6 +8,9 @@ on:
 env:
   VERSION: 2026.1.0-finish-judging
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-2022
@@ -49,8 +52,12 @@ jobs:
 
       - name: Build Solution
         shell: pwsh
-        run: msbuild Kinovea.VS2019.sln /p:Platform="x64" /p:Configuration=Release /p:AllowedReferenceRelatedFileExtensions=none /m
         working-directory: src
+        run: |
+          cmd /c "msbuild Kinovea.VS2019.sln /p:Platform=x64 /p:Configuration=Release /p:AllowedReferenceRelatedFileExtensions=none /m > build.log 2>&1"
+          $code = $LASTEXITCODE
+          Get-Content build.log
+          if ($code -ne 0) { exit $code }
 
       - name: Prepare portable build
         shell: pwsh
@@ -68,3 +75,18 @@ jobs:
         with:
           name: Kinovea-Portable-${{env.VERSION}}
           path: Kinovea-Portable-${{env.VERSION}}.zip
+
+      - name: Publish portable release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: finish-judging-${{ github.run_number }}
+          name: Kinovea finish judging ${{ github.run_number }}
+          files: Kinovea-Portable-${{env.VERSION}}.zip
+
+      - name: Publish failure log
+        if: failure()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: finish-judging-failure-${{ github.run_number }}
+          name: Kinovea finish judging failure ${{ github.run_number }}
+          files: src/build.log
