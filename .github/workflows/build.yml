@@ -1,0 +1,68 @@
+name: Build Kinovea finish judging
+
+on:
+  workflow_dispatch:
+
+env:
+  VERSION: 2026.1.0-finish-judging
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    steps:
+      - name: Checkout official Kinovea
+        uses: actions/checkout@v6
+        with:
+          repository: Kinovea/Kinovea
+          ref: master
+          path: src
+          fetch-depth: 0
+
+      - name: Checkout patches
+        uses: actions/checkout@v6
+        with:
+          path: patches
+
+      - name: Apply modified files
+        shell: pwsh
+        run: |
+          Copy-Item -Recurse -Force "patches/patch/*" "src/"
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Setup NuGet
+        uses: NuGet/setup-nuget@v2
+
+      - name: Restore NuGet packages
+        shell: pwsh
+        run: nuget restore Kinovea.VS2019.sln
+        working-directory: src
+
+      - name: Get extra dependencies
+        shell: pwsh
+        run: ./Refs/get-dependencies.ps1
+        working-directory: src
+
+      - name: Build Solution
+        shell: pwsh
+        run: msbuild Kinovea.VS2019.sln /p:Platform="x64" /p:Configuration=Release /p:AllowedReferenceRelatedFileExtensions=none /m
+        working-directory: src
+
+      - name: Prepare portable build
+        shell: pwsh
+        run: |
+          $appData = "src/Kinovea/bin/x64/Release/AppData"
+          New-Item -ItemType Directory -Force -Path $appData | Out-Null
+          New-Item -ItemType File -Force -Path "$appData/portable" | Out-Null
+
+      - name: Create portable archive
+        shell: pwsh
+        run: Compress-Archive -Path "src/Kinovea/bin/x64/Release/*" -DestinationPath "Kinovea-Portable-${{env.VERSION}}.zip"
+
+      - name: Upload portable artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: Kinovea-Portable-${{env.VERSION}}
+          path: Kinovea-Portable-${{env.VERSION}}.zip
